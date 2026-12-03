@@ -12,7 +12,7 @@ from PIL import Image
 # PAGE CONFIG
 # ============================================
 st.set_page_config(
-    page_title="BuddyT",
+    page_title="TBuddy",
     page_icon="📈",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -66,7 +66,7 @@ st.sidebar.info("💡 **Tip:** Both API keys are free. Groq handles text analysi
 # ============================================
 # HEADER
 # ============================================
-st.title("📈 AI Trading Assistant")
+st.title("📈 TBuddy")
 st.markdown("### Professional Market Analysis Powered by AI")
 st.markdown("---")
 
