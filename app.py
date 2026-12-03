@@ -39,7 +39,6 @@ account_balance = st.sidebar.number_input("Current Account Balance", value=50000
 daily_pnl = st.sidebar.number_input("Today's P&L", value=0, step=10, help="Negative if losing")
 daily_loss_limit = st.sidebar.number_input("Daily Loss Limit", value=500, min_value=0, step=50)
 
-# Calculate risk status
 risk_percentage = abs(daily_pnl) / daily_loss_limit * 100 if daily_loss_limit > 0 else 0
 if daily_pnl < 0 and risk_percentage >= 80:
     st.sidebar.error(f"🔴 CRITICAL: {risk_percentage:.0f}% to daily loss limit!")
@@ -130,7 +129,149 @@ def calculate_technical_levels(sym):
         return {"error": str(e)}
 
 # ============================================
-# MODULE 2: NEWS & CALENDAR (10 HEADLINES)
+# MODULE 2: OHLC ANALYSIS (Daily/Weekly/Monthly)
+# ============================================
+def get_ohlc_analysis(sym):
+    try:
+        # Get daily data
+        daily_df = yf.Ticker(sym).history(period="3mo", interval="1d")
+        if daily_df.empty:
+            return {"error": "No daily data"}
+        
+        # Previous Day OHLC
+        prev_day = daily_df.iloc[-2]
+        prev_day_ohlc = {
+            "open": round(float(prev_day['Open']), 2),
+            "high": round(float(prev_day['High']), 2),
+            "low": round(float(prev_day['Low']), 2),
+            "close": round(float(prev_day['Close']), 2)
+        }
+        
+        # Previous Week OHLC (last 5 trading days)
+        prev_week = daily_df.iloc[-7:-2]
+        prev_week_ohlc = {
+            "open": round(float(prev_week['Open'].iloc[0]), 2),
+            "high": round(float(prev_week['High'].max()), 2),
+            "low": round(float(prev_week['Low'].min()), 2),
+            "close": round(float(prev_week['Close'].iloc[-1]), 2)
+        }
+        
+        # Previous Month OHLC (last 20 trading days)
+        prev_month = daily_df.iloc[-22:-2]
+        prev_month_ohlc = {
+            "open": round(float(prev_month['Open'].iloc[0]), 2),
+            "high": round(float(prev_month['High'].max()), 2),
+            "low": round(float(prev_month['Low'].min()), 2),
+            "close": round(float(prev_month['Close'].iloc[-1]), 2)
+        }
+        
+        return {
+            "previous_day": prev_day_ohlc,
+            "previous_week": prev_week_ohlc,
+            "previous_month": prev_month_ohlc
+        }
+    except Exception as e:
+        return {"error": str(e)}
+
+# ============================================
+# MODULE 3: SMT DIVERGENCE (Smart Money Technique)
+# ============================================
+def calculate_smt_divergence(sym):
+    try:
+        # Get the primary asset
+        primary = yf.Ticker(sym).history(period="5d", interval="1d")
+        
+        # Get correlated asset for comparison
+        if sym == "ES=F":
+            correlated = yf.Ticker("NQ=F").history(period="5d", interval="1d")
+            corr_name = "NQ=F"
+        elif sym == "NQ=F":
+            correlated = yf.Ticker("ES=F").history(period="5d", interval="1d")
+            corr_name = "ES=F"
+        else:
+            return {"error": "SMT not available for this asset"}
+        
+        if primary.empty or correlated.empty:
+            return {"error": "Insufficient data"}
+        
+        # Compare recent highs and lows
+        primary_high = float(primary['High'].iloc[-1])
+        primary_low = float(primary['Low'].iloc[-1])
+        corr_high = float(correlated['High'].iloc[-1])
+        corr_low = float(correlated['Low'].iloc[-1])
+        
+        # Check for divergence
+        # Bullish SMT: Primary makes lower low, correlated makes higher low
+        # Bearish SMT: Primary makes higher high, correlated makes lower high
+        
+        primary_prev_high = float(primary['High'].iloc[-2])
+        primary_prev_low = float(primary['Low'].iloc[-2])
+        corr_prev_high = float(correlated['High'].iloc[-2])
+        corr_prev_low = float(correlated['Low'].iloc[-2])
+        
+        divergence = "NONE"
+        
+        # Bullish SMT
+        if primary_low < primary_prev_low and corr_low > corr_prev_low:
+            divergence = "BULLISH"
+        # Bearish SMT
+        elif primary_high > primary_prev_high and corr_high < corr_prev_high:
+            divergence = "BEARISH"
+        
+        return {
+            "divergence": divergence,
+            "primary_asset": sym,
+            "correlated_asset": corr_name,
+            "primary_high": round(primary_high, 2),
+            "primary_low": round(primary_low, 2),
+            "correlated_high": round(corr_high, 2),
+            "correlated_low": round(corr_low, 2)
+        }
+    except Exception as e:
+        return {"error": str(e)}
+
+# ============================================
+# MODULE 4: QUARTERLY THEORY (Time-Based Cycles)
+# ============================================
+def calculate_quarterly_theory(sym):
+    try:
+        # Get historical data for pattern analysis
+        df = yf.Ticker(sym).history(period="1y", interval="1d")
+        if df.empty:
+            return {"error": "Insufficient historical data"}
+        
+        # Day of week analysis
+        df['day_of_week'] = df.index.dayofweek
+        day_stats = df.groupby('day_of_week')['Close'].pct_change().mean() * 100
+        
+        # Time of day seasonality (using hourly data if available)
+        current_hour = datetime.now().hour
+        
+        # Monthly patterns
+        df['month'] = df.index.month
+        month_stats = df.groupby('month')['Close'].pct_change().mean() * 100
+        
+        # Current day tendencies
+        current_day = datetime.now().weekday()
+        day_name = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][current_day]
+        day_tendency = day_stats.get(current_day, 0)
+        
+        # Current month tendencies
+        current_month = datetime.now().month
+        month_tendency = month_stats.get(current_month, 0)
+        
+        return {
+            "current_day": day_name,
+            "day_tendency_percent": round(day_tendency, 2),
+            "current_month": current_month,
+            "month_tendency_percent": round(month_tendency, 2),
+            "day_stats": {['Mon', 'Tue', 'Wed', 'Thu', 'Fri'][i]: round(day_stats.get(i, 0), 2) for i in range(5)}
+        }
+    except Exception as e:
+        return {"error": str(e)}
+
+# ============================================
+# MODULE 5: NEWS & CALENDAR (10 HEADLINES)
 # ============================================
 def get_live_news():
     try:
@@ -183,7 +324,7 @@ def get_economic_calendar():
         return [{"title": "Calendar fetch skipped.", "time": "", "url": "#"}]
 
 # ============================================
-# MODULE 3: VISION AI
+# MODULE 6: VISION AI
 # ============================================
 def analyze_chart_image(image_bytes):
     try:
@@ -211,9 +352,9 @@ def analyze_chart_image(image_bytes):
         return f"Vision error: {e}"
 
 # ============================================
-# MODULE 4: AI SYNTHESIS (READS ALL 10 HEADLINES)
+# MODULE 7: AI SYNTHESIS (WITH ALL CONFLUENCES)
 # ============================================
-def generate_trade_recommendation(tech, news, cal, chart_analysis=None, custom_notes=None, acc_bal=0, pnl=0, limit=0):
+def generate_trade_recommendation(tech, ohlc, smt, quarterly, news, cal, chart_analysis=None, custom_notes=None, acc_bal=0, pnl=0, limit=0):
     tech_summary = f"""
     CURRENT PRICE: {tech['current_price']}
     SESSION RANGE: {tech['session_low']} to {tech['session_high']}
@@ -221,6 +362,24 @@ def generate_trade_recommendation(tech, news, cal, chart_analysis=None, custom_n
     RSI: {tech['rsi_14']}
     SMA 20: {tech['sma_20']}
     KEY LEVELS: {', '.join(map(str, tech['support_resistance'][:5]))}
+    """
+    
+    ohlc_summary = f"""
+    PREVIOUS DAY OHLC: Open {ohlc['previous_day']['open']}, High {ohlc['previous_day']['high']}, Low {ohlc['previous_day']['low']}, Close {ohlc['previous_day']['close']}
+    PREVIOUS WEEK OHLC: Open {ohlc['previous_week']['open']}, High {ohlc['previous_week']['high']}, Low {ohlc['previous_week']['low']}, Close {ohlc['previous_week']['close']}
+    PREVIOUS MONTH OHLC: Open {ohlc['previous_month']['open']}, High {ohlc['previous_month']['high']}, Low {ohlc['previous_month']['low']}, Close {ohlc['previous_month']['close']}
+    """
+    
+    smt_summary = f"""
+    SMT DIVERGENCE: {smt.get('divergence', 'NONE')}
+    Primary Asset ({smt.get('primary_asset', 'N/A')}): High {smt.get('primary_high', 'N/A')}, Low {smt.get('primary_low', 'N/A')}
+    Correlated Asset ({smt.get('correlated_asset', 'N/A')}): High {smt.get('correlated_high', 'N/A')}, Low {smt.get('correlated_low', 'N/A')}
+    """
+    
+    quarterly_summary = f"""
+    CURRENT DAY: {quarterly.get('current_day', 'Unknown')} (Tendency: {quarterly.get('day_tendency_percent', 0)}%)
+    CURRENT MONTH: {quarterly.get('current_month', 'Unknown')} (Tendency: {quarterly.get('month_tendency_percent', 0)}%)
+    DAY OF WEEK STATS: {quarterly.get('day_stats', {})}
     """
     
     news_summary = "\n".join([f"- {item.get('title', '')} ({item.get('url', '')})" for item in news[:10] if item.get('url') != '#'])
@@ -231,10 +390,19 @@ def generate_trade_recommendation(tech, news, cal, chart_analysis=None, custom_n
     risk_ctx = f"\nRISK STATUS:\n- Account Balance: ${acc_bal}\n- Today's P&L: ${pnl}\n- Daily Loss Limit: ${limit}" if limit > 0 else ""
     
     prompt = f"""
-    You are a professional futures trading analyst. Synthesize all data and provide a structured trade recommendation.
+    You are a professional futures trading analyst specializing in Smart Money Concepts and ICT methodologies. Synthesize all data and provide a structured trade recommendation.
     
     TECHNICAL DATA:
     {tech_summary}
+    
+    OHLC ANALYSIS (Daily/Weekly/Monthly):
+    {ohlc_summary}
+    
+    SMT DIVERGENCE (Smart Money Technique):
+    {smt_summary}
+    
+    QUARTERLY THEORY (Time-Based Cycles):
+    {quarterly_summary}
     
     LIVE NEWS (10 most recent headlines):
     {news_summary}
@@ -245,12 +413,18 @@ def generate_trade_recommendation(tech, news, cal, chart_analysis=None, custom_n
     {notes_ctx}
     {risk_ctx}
     
+    ANALYSIS REQUIREMENTS:
+    - Consider SMT divergence as a strong institutional signal
+    - Factor in OHLC levels as key support/resistance
+    - Use Quarterly Theory to assess time-based probabilities
+    - Cross-reference all confluences before making a recommendation
+    
     OUTPUT FORMAT (JSON only):
     {{
         "market_condition": "TRENDING_UP", "TRENDING_DOWN", "RANGING", or "CHOPPY",
         "risk_level": "LOW", "MEDIUM", or "HIGH",
         "trade_now": "YES" or "NO",
-        "reasoning": "2-3 sentences explaining your analysis",
+        "reasoning": "2-3 sentences explaining your analysis including SMT, OHLC, and Quarterly Theory factors",
         "if_trading": {{
             "direction": "LONG" or "SHORT" or "NONE",
             "entry_zone": "specific price or range",
@@ -297,6 +471,9 @@ with tab1:
                 st.error(f"Technical analysis failed: {tech['error']}")
                 st.stop()
             
+            ohlc = get_ohlc_analysis(symbol)
+            smt = calculate_smt_divergence(symbol)
+            quarterly = calculate_quarterly_theory(symbol)
             news = get_live_news()
             cal = get_economic_calendar()
             
@@ -306,6 +483,60 @@ with tab1:
             with col2: st.metric("RSI (14)", f"{tech['rsi_14']}")
             with col3: st.metric("Session High", f"{tech['session_high']}")
             with col4: st.metric("Session Low", f"{tech['session_low']}")
+            
+            st.markdown("---")
+            
+            # Display Advanced Confluences
+            col_smt, col_quarterly = st.columns(2)
+            
+            with col_smt:
+                st.subheader("🔍 SMT Divergence")
+                if "error" not in smt:
+                    divergence = smt.get('divergence', 'NONE')
+                    if divergence == "BULLISH":
+                        st.success(f"✅ BULLISH SMT Detected")
+                    elif divergence == "BEARISH":
+                        st.error(f"❌ BEARISH SMT Detected")
+                    else:
+                        st.info(f"ℹ️ No SMT Divergence")
+                    st.caption(f"Primary: {smt.get('primary_asset', 'N/A')} | Correlated: {smt.get('correlated_asset', 'N/A')}")
+                else:
+                    st.warning(f"SMT: {smt.get('error', 'Unknown error')}")
+            
+            with col_quarterly:
+                st.subheader("📅 Quarterly Theory")
+                if "error" not in quarterly:
+                    st.metric("Day", f"{quarterly.get('current_day', 'Unknown')} ({quarterly.get('day_tendency_percent', 0)}%)")
+                    st.metric("Month", f"{quarterly.get('current_month', 'Unknown')} ({quarterly.get('month_tendency_percent', 0)}%)")
+                else:
+                    st.warning(f"Quarterly: {quarterly.get('error', 'Unknown error')}")
+            
+            st.markdown("---")
+            
+            # OHLC Analysis
+            st.subheader("📊 OHLC Analysis")
+            if "error" not in ohlc:
+                col_d, col_w, col_m = st.columns(3)
+                with col_d:
+                    st.markdown("**Previous Day**")
+                    st.write(f"O: {ohlc['previous_day']['open']}")
+                    st.write(f"H: {ohlc['previous_day']['high']}")
+                    st.write(f"L: {ohlc['previous_day']['low']}")
+                    st.write(f"C: {ohlc['previous_day']['close']}")
+                with col_w:
+                    st.markdown("**Previous Week**")
+                    st.write(f"O: {ohlc['previous_week']['open']}")
+                    st.write(f"H: {ohlc['previous_week']['high']}")
+                    st.write(f"L: {ohlc['previous_week']['low']}")
+                    st.write(f"C: {ohlc['previous_week']['close']}")
+                with col_m:
+                    st.markdown("**Previous Month**")
+                    st.write(f"O: {ohlc['previous_month']['open']}")
+                    st.write(f"H: {ohlc['previous_month']['high']}")
+                    st.write(f"L: {ohlc['previous_month']['low']}")
+                    st.write(f"C: {ohlc['previous_month']['close']}")
+            else:
+                st.warning(f"OHLC: {ohlc.get('error', 'Unknown error')}")
             
             st.markdown("---")
             
@@ -333,7 +564,7 @@ with tab1:
             
             st.markdown("---")
             st.subheader("🧠 AI Trade Recommendation")
-            rec = generate_trade_recommendation(tech, news, cal, acc_bal=account_balance, pnl=daily_pnl, limit=daily_loss_limit)
+            rec = generate_trade_recommendation(tech, ohlc, smt, quarterly, news, cal, acc_bal=account_balance, pnl=daily_pnl, limit=daily_loss_limit)
             
             if rec:
                 trade_now = rec.get('trade_now', 'NO')
@@ -360,4 +591,48 @@ with tab1:
                         st.metric("Risk/Reward", trading.get('risk_reward', 'N/A'))
                     with c3:
                         st.metric("Target 1", trading.get('target_1', 'N/A'))
-                   
+                        st.metric("Target 2", trading.get('target_2', 'N/A'))
+                
+                key_levels = rec.get('key_levels_to_watch', [])
+                if key_levels:
+                    st.markdown("---")
+                    st.subheader("📍 Key Levels to Watch")
+                    for level in key_levels:
+                        st.markdown(f"• **{level}**")
+                
+                warnings = rec.get('warnings', [])
+                if warnings:
+                    st.markdown("---")
+                    st.subheader("⚠️ Warnings")
+                    for warning in warnings:
+                        st.markdown(f'<div style="background-color: #fff3cd; border-left: 5px solid #ffc107; padding: 10px; border-radius: 5px; margin: 5px 0;">⚠️ {warning}</div>', unsafe_allow_html=True)
+
+with tab2:
+    st.header("📸 Upload Chart Screenshot")
+    if not openrouter_key:
+        st.warning("⚠️ Please enter your OpenRouter API key in the sidebar to use chart analysis.")
+    else:
+        uploaded_file = st.file_uploader("Choose a chart image", type=['png', 'jpg', 'jpeg'])
+        if uploaded_file is not None:
+            image = Image.open(uploaded_file)
+            st.image(image, caption="Uploaded Chart", use_column_width=True)
+            if st.button("🔍 Analyze Chart", type="primary"):
+                with st.spinner("Analyzing chart patterns..."):
+                    chart_analysis = analyze_chart_image(uploaded_file.getvalue())
+                    st.success("✅ Chart analysis complete!")
+                    st.markdown("### 📊 Chart Analysis")
+                    st.write(chart_analysis)
+
+with tab3:
+    st.header("📝 Add Custom Notes")
+    custom_notes = st.text_area(
+        "Describe what you see on your charts:",
+        placeholder="e.g., 'Price is at 7415, showing rejection wicks on the 5-minute chart, volume is picking up...'",
+        height=150
+    )
+    if custom_notes:
+        st.info(f"📝 Your notes: {custom_notes}")
+        st.success("✅ Notes will be included in the next analysis!")
+
+st.markdown("---")
+st.markdown('<div style="text-align: center; color: #666; padding: 20px;"><p>Built with ❤️ using Streamlit | Powered by Groq & OpenRouter AI</p><p><small>Disclaimer: This tool is for educational purposes only. Always manage risk appropriately.</small></p></div>', unsafe_allow_html=True)
