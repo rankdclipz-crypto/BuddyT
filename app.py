@@ -130,7 +130,7 @@ def calculate_technical_levels(sym):
         return {"error": str(e)}
 
 # ============================================
-# MODULE 2: NEWS & CALENDAR
+# MODULE 2: NEWS & CALENDAR (10 HEADLINES)
 # ============================================
 def get_live_news():
     try:
@@ -139,14 +139,14 @@ def get_live_news():
         response = requests.get(api_url, timeout=5).json()
         
         if response.get('status') == 'ok' and len(response.get('items', [])) > 0:
-            return [{"title": item['title'], "url": item.get('link', '#')} for item in response['items'][:5]]
+            return [{"title": item['title'], "url": item.get('link', '#')} for item in response['items'][:10]]
         
         rss_url2 = "http://feeds.bbci.co.uk/news/business/rss.xml"
         api_url2 = f"https://api.rss2json.com/v1/api.json?rss_url={rss_url2}"
         response2 = requests.get(api_url2, timeout=5).json()
         
         if response2.get('status') == 'ok' and len(response2.get('items', [])) > 0:
-            return [{"title": item['title'], "url": item.get('link', '#')} for item in response2['items'][:5]]
+            return [{"title": item['title'], "url": item.get('link', '#')} for item in response2['items'][:10]]
             
         return [{"title": "No recent business news available.", "url": "#"}]
     except:
@@ -211,7 +211,7 @@ def analyze_chart_image(image_bytes):
         return f"Vision error: {e}"
 
 # ============================================
-# MODULE 4: AI SYNTHESIS
+# MODULE 4: AI SYNTHESIS (READS ALL 10 HEADLINES)
 # ============================================
 def generate_trade_recommendation(tech, news, cal, chart_analysis=None, custom_notes=None, acc_bal=0, pnl=0, limit=0):
     tech_summary = f"""
@@ -223,7 +223,7 @@ def generate_trade_recommendation(tech, news, cal, chart_analysis=None, custom_n
     KEY LEVELS: {', '.join(map(str, tech['support_resistance'][:5]))}
     """
     
-    news_summary = "\n".join([f"- {item.get('title', '')} ({item.get('url', '')})" for item in news[:3] if item.get('url') != '#'])
+    news_summary = "\n".join([f"- {item.get('title', '')} ({item.get('url', '')})" for item in news[:10] if item.get('url') != '#'])
     cal_summary = ", ".join([f"{item.get('title', '')} at {item.get('time', 'TBA')}" for item in cal])
     
     chart_ctx = f"\nCHART VISUAL ANALYSIS:\n{chart_analysis}" if chart_analysis else ""
@@ -236,7 +236,7 @@ def generate_trade_recommendation(tech, news, cal, chart_analysis=None, custom_n
     TECHNICAL DATA:
     {tech_summary}
     
-    LIVE NEWS:
+    LIVE NEWS (10 most recent headlines):
     {news_summary}
     
     UPCOMING EVENTS (Next 3 Hours):
@@ -311,7 +311,7 @@ with tab1:
             
             col_news, col_events = st.columns(2)
             with col_news:
-                st.subheader("📰 Latest News")
+                st.subheader("📰 Latest News (10 Headlines)")
                 for item in news:
                     title = item.get('title', 'Unknown')
                     url = item.get('url', '#')
@@ -360,48 +360,4 @@ with tab1:
                         st.metric("Risk/Reward", trading.get('risk_reward', 'N/A'))
                     with c3:
                         st.metric("Target 1", trading.get('target_1', 'N/A'))
-                        st.metric("Target 2", trading.get('target_2', 'N/A'))
-                
-                key_levels = rec.get('key_levels_to_watch', [])
-                if key_levels:
-                    st.markdown("---")
-                    st.subheader("📍 Key Levels to Watch")
-                    for level in key_levels:
-                        st.markdown(f"• **{level}**")
-                
-                warnings = rec.get('warnings', [])
-                if warnings:
-                    st.markdown("---")
-                    st.subheader("⚠️ Warnings")
-                    for warning in warnings:
-                        st.markdown(f'<div style="background-color: #fff3cd; border-left: 5px solid #ffc107; padding: 10px; border-radius: 5px; margin: 5px 0;">⚠️ {warning}</div>', unsafe_allow_html=True)
-
-with tab2:
-    st.header("📸 Upload Chart Screenshot")
-    if not openrouter_key:
-        st.warning("⚠️ Please enter your OpenRouter API key in the sidebar to use chart analysis.")
-    else:
-        uploaded_file = st.file_uploader("Choose a chart image", type=['png', 'jpg', 'jpeg'])
-        if uploaded_file is not None:
-            image = Image.open(uploaded_file)
-            st.image(image, caption="Uploaded Chart", use_column_width=True)
-            if st.button("🔍 Analyze Chart", type="primary"):
-                with st.spinner("Analyzing chart patterns..."):
-                    chart_analysis = analyze_chart_image(uploaded_file.getvalue())
-                    st.success("✅ Chart analysis complete!")
-                    st.markdown("### 📊 Chart Analysis")
-                    st.write(chart_analysis)
-
-with tab3:
-    st.header("📝 Add Custom Notes")
-    custom_notes = st.text_area(
-        "Describe what you see on your charts:",
-        placeholder="e.g., 'Price is at 7415, showing rejection wicks on the 5-minute chart, volume is picking up...'",
-        height=150
-    )
-    if custom_notes:
-        st.info(f"📝 Your notes: {custom_notes}")
-        st.success("✅ Notes will be included in the next analysis!")
-
-st.markdown("---")
-st.markdown('<div style="text-align: center; color: #666; padding: 20px;"><p>Built with ❤️ using Streamlit | Powered by Groq & OpenRouter AI</p><p><small>Disclaimer: This tool is for educational purposes only. Always manage risk appropriately.</small></p></div>', unsafe_allow_html=True)
+                   
