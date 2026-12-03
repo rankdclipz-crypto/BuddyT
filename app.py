@@ -169,6 +169,26 @@ def calculate_technical_levels(symbol):
 # ============================================
 def get_live_news():
     try:
+        # Try Reuters first
+        rss_url = "https://feeds.reuters.com/reuters/businessNews"
+        api_url = f"https://api.rss2json.com/v1/api.json?rss_url={rss_url}"
+        response = requests.get(api_url, timeout=5).json()
+        
+        if response.get('status') == 'ok' and len(response.get('items', [])) > 0:
+            return [{"title": item['title'], "url": item.get('link', '#')} for item in response['items'][:5]]
+        
+        # Fallback to BBC Business
+        rss_url2 = "http://feeds.bbci.co.uk/news/business/rss.xml"
+        api_url2 = f"https://api.rss2json.com/v1/api.json?rss_url={rss_url2}"
+        response2 = requests.get(api_url2, timeout=5).json()
+        
+        if response2.get('status') == 'ok' and len(response2.get('items', [])) > 0:
+            return [{"title": item['title'], "url": item.get('link', '#')} for item in response2['items'][:5]]
+            
+        return [{"title": "No recent business news available.", "url": "#"}]
+    except:
+        return [{"title": "News fetch skipped.", "url": "#"}]
+    try:
         rss_url = "https://feeds.reuters.com/reuters/businessNews"
         api_url = f"https://api.rss2json.com/v1/api.json?rss_url={rss_url}"
         response = requests.get(api_url, timeout=5).json()
@@ -188,6 +208,41 @@ def get_live_news():
         return ["News fetch skipped."]
 
 def get_economic_calendar():
+    try:
+        url = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+        response = requests.get(url, timeout=5).json()
+        now = datetime.now(timezone.utc)
+        upcoming = []
+        
+        for event in response:
+            try:
+                event_time = event.get('time', 'TBA')
+                event_date = event.get('date', '')
+                event_time_str = f"{event_date} {event_time}".strip()
+                
+                try:
+                    parsed_time = datetime.strptime(event_time_str, "%Y-%m-%d %H:%M")
+                    time_diff = (parsed_time - now).total_seconds() / 3600
+                except:
+                    time_diff = 99
+                
+                if 0 <= time_diff <= 3 and event.get('impact') == 'High':
+                    # Build a ForexFactory search URL for this event
+                    import urllib.parse
+                    search_query = urllib.parse.quote(event['title'])
+                    ff_url = f"https://www.forexfactory.com/calendar?search={search_query}"
+                    
+                    upcoming.append({
+                        "title": event['title'],
+                        "time": event_time,
+                        "url": ff_url
+                    })
+            except:
+                continue
+        
+        return upcoming if upcoming else [{"title": "No high-impact events in next 3 hours", "time": "", "url": "#"}]
+    except:
+        return [{"title": "Calendar fetch skipped.", "time": "", "url": "#"}]
     try:
         url = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
         response = requests.get(url, timeout=5).json()
