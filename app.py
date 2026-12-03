@@ -267,7 +267,7 @@ def analyze_chart_image(image_bytes):
 # ============================================
 # AI SYNTHESIS FUNCTION
 # ============================================
-def generate_trade_recommendation(technical_data, news, calendar, chart_analysis=None, custom_notes=None):
+def generate_trade_recommendation(technical_data, news, calendar, chart_analysis=None, custom_notes=None, account_balance=0, daily_pnl=0, daily_loss_limit=0):
     technical_summary = f"""
     CURRENT PRICE: {technical_data['current_price']}
     SESSION RANGE: {technical_data['session_low']} to {technical_data['session_high']}
