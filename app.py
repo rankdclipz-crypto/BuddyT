@@ -58,11 +58,26 @@ groq_key = st.sidebar.text_input("Groq API Key", type="password", help="Get free
 openrouter_key = st.sidebar.text_input("OpenRouter API Key (for charts)", type="password", help="Get free key at openrouter.ai")
 
 st.sidebar.markdown("---")
+st.sidebar.subheader("📊 Asset")
 symbol = st.sidebar.selectbox("Select Asset", ["ES=F", "NQ=F", "YM=F", "GC=F", "CL=F"], index=0)
 
 st.sidebar.markdown("---")
-st.sidebar.info("💡 **Tip:** Both API keys are free. Groq handles text analysis, OpenRouter handles chart vision.")
+st.sidebar.subheader("💰 Risk Management")
+account_balance = st.sidebar.number_input("Current Account Balance", value=50000, min_value=0, step=100, help="Your current funded account balance")
+daily_pnl = st.sidebar.number_input("Today's P&L", value=0, step=10, help="Your profit/loss for today (negative if losing)")
+daily_loss_limit = st.sidebar.number_input("Daily Loss Limit", value=500, min_value=0, step=50, help="Your prop firm's daily loss limit")
 
+# Calculate risk status
+risk_percentage = abs(daily_pnl) / daily_loss_limit * 100 if daily_loss_limit > 0 else 0
+if daily_pnl < 0 and risk_percentage >= 80:
+    st.sidebar.error(f"🔴 CRITICAL: You are {risk_percentage:.0f}% to your daily loss limit!")
+elif daily_pnl < 0 and risk_percentage >= 50:
+    st.sidebar.warning(f"⚠️ WARNING: You are {risk_percentage:.0f}% to your daily loss limit")
+elif daily_pnl > 0:
+    st.sidebar.success(f"✅ Today's P&L: +${daily_pnl}")
+
+st.sidebar.markdown("---")
+st.sidebar.info("💡 **Tip:** Both API keys are free. Groq handles text analysis, OpenRouter handles chart vision.")
 # ============================================
 # HEADER
 # ============================================
