@@ -12,7 +12,7 @@ from PIL import Image
 # PAGE CONFIG
 # ============================================
 st.set_page_config(
-    page_title="AI Trading Assistant",
+    page_title="BuddyT",
     page_icon="📈",
     layout="wide",
     initial_sidebar_state="expanded"
